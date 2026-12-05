@@ -1,0 +1,53 @@
+name: PHP Mutation Testing
+
+# Reusable: runs `composer infection -- --logger-github`.
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        type: string
+        default: '8.5'
+      coverage:
+        type: string
+        default: pcov
+      extensions:
+        type: string
+        default: ''
+      ini-values:
+        type: string
+        default: ''
+    secrets:
+      STRYKER_DASHBOARD_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutation-testing:
+    name: Mutation testing - PHP ${{ inputs.php-version }} (${{ inputs.coverage }})
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php-version }}
+          coverage: ${{ inputs.coverage }}
+          extensions: ${{ inputs.extensions }}
+          ini-values: ${{ inputs.ini-values }}
+          tools: composer:v2
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@4.0.0
+        with:
+          composer-options: --prefer-dist
+
+      - name: Run Infection
+        run: composer infection -- --logger-github
+        env:
+          STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}

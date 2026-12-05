@@ -1,0 +1,81 @@
+name: PHP CI
+
+# Reusable: validate, audit, PSR-4, then Rector / ECS / PHPStan when the composer script exists, then tests.
+on:
+  workflow_call:
+    inputs:
+      php-versions:
+        type: string
+        default: '["8.3", "8.4", "8.5", "8.6"]'
+      coverage:
+        type: string
+        default: none
+      extensions:
+        type: string
+        default: ''
+      ini-values:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI - PHP ${{ matrix.php-version }}
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ${{ fromJSON(inputs.php-versions) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: ${{ inputs.coverage }}
+          extensions: ${{ inputs.extensions }}
+          ini-values: ${{ inputs.ini-values }}
+          tools: composer:v2
+
+      - name: Setup problem matchers for PHP
+        run: 'echo ::add-matcher::${{ runner.tool_cache }}/php.json'
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@4.0.0
+        with:
+          composer-options: --prefer-dist
+
+      - name: Validate Composer dependencies
+        run: composer validate --strict --no-check-publish
+
+      - name: Composer dependencies audit
+        run: composer audit
+
+      - name: Check PSR-4 autoloading
+        run: composer dumpautoload --strict-psr -a -o --dev
+
+      - name: List composer scripts
+        id: scripts
+        run: echo "list=$(composer run-script --list --no-ansi | awk '{print $1}' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Rector
+        if: contains(format(' {0} ', steps.scripts.outputs.list), ' rector ')
+        run: composer rector -- --no-progress-bar
+
+      - name: PHPStan
+        if: contains(format(' {0} ', steps.scripts.outputs.list), ' phpstan ')
+        run: composer phpstan -- --error-format=github --no-progress
+
+      - name: Easy Coding Standards
+        if: contains(format(' {0} ', steps.scripts.outputs.list), ' ecs ')
+        run: composer ecs -- --no-progress-bar
+
+      - name: Tests
+        run: composer test

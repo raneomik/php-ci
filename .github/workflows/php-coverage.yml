@@ -1,0 +1,96 @@
+name: PHP Test Coverage
+
+# Reusable: runs `composer test-coverage` (tests/reports/junit.xml + coverage.xml), reports, uploads to Codecov.
+on:
+  workflow_call:
+    inputs:
+      php-versions:
+        type: string
+        default: '["8.3", "8.4", "8.5"]'
+      upload-php-version:
+        description: Only this matrix entry uploads to Codecov.
+        type: string
+        default: '8.5'
+      coverage:
+        type: string
+        default: pcov
+      extensions:
+        type: string
+        default: ''
+      ini-values:
+        type: string
+        default: ''
+      flags:
+        description: Codecov flags; also suffixes the test report name.
+        type: string
+        default: ''
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  coverage:
+    name: Test Coverage - PHP ${{ matrix.php-version }}${{ inputs.flags && format(' ({0})', inputs.flags) || '' }}
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ${{ fromJSON(inputs.php-versions) }}
+
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: ${{ inputs.coverage }}
+          extensions: ${{ inputs.extensions }}
+          ini-values: ${{ inputs.ini-values }}
+          tools: composer:v2
+
+      - name: Setup problem matchers for PHP
+        run: 'echo ::add-matcher::${{ runner.tool_cache }}/php.json'
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@4.0.0
+        with:
+          composer-options: --prefer-dist --optimize-autoloader
+
+      - name: Run Tests with coverage
+        run: composer test-coverage
+
+      - name: Test Report
+        uses: dorny/test-reporter@v3
+        with:
+          name: TESTER Tests - PHP ${{ matrix.php-version }}${{ inputs.flags && format(' ({0})', inputs.flags) || '' }}
+          path: tests/reports/junit.xml
+          reporter: tester-junit
+
+      - name: Upload tests results report to Codecov
+        uses: codecov/codecov-action@v7
+        if: matrix.php-version == inputs.upload-php-version
+        with:
+          files: tests/reports/junit.xml
+          flags: ${{ inputs.flags }}
+          fail_ci_if_error: true
+          report_type: test_results
+
+      - name: Upload tests coverage report to Codecov
+        uses: codecov/codecov-action@v7
+        if: matrix.php-version == inputs.upload-php-version
+        with:
+          files: tests/reports/coverage.xml
+          flags: ${{ inputs.flags }}
+          fail_ci_if_error: true
+          report_type: coverage
