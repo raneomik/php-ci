@@ -20,6 +20,10 @@ on:
       ini-values:
         type: string
         default: ''
+      test-report-format:
+        description: dorny/test-reporter format of tests/reports/junit.xml (tester-junit for Nette Tester).
+        type: string
+        default: java-junit
       flags:
         description: Codecov flags; also suffixes the test report name.
         type: string
@@ -73,9 +77,9 @@ jobs:
       - name: Test Report
         uses: dorny/test-reporter@v3
         with:
-          name: TESTER Tests - PHP ${{ matrix.php-version }}${{ inputs.flags && format(' ({0})', inputs.flags) || '' }}
+          name: Tests - PHP ${{ matrix.php-version }}${{ inputs.flags && format(' ({0})', inputs.flags) || '' }}
           path: tests/reports/junit.xml
-          reporter: tester-junit
+          reporter: ${{ inputs.test-report-format }}
 
       - name: Upload tests results report to Codecov
         uses: codecov/codecov-action@v7
