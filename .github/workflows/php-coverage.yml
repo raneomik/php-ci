@@ -77,7 +77,8 @@ jobs:
           composer-options: --prefer-dist --optimize-autoloader
 
       - name: Run Tests with coverage
-        run: composer test-coverage
+        # GITHUB_ACTIONS emptied: Nette Tester 2.7+ would annotate failures, dorny/test-reporter below already does
+        run: GITHUB_ACTIONS= composer test-coverage
 
       - name: Test Report
         uses: dorny/test-reporter@v3
