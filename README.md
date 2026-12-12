@@ -1,4 +1,4 @@
-# raneomik/ci
+# raneomik/php-ci
 
 Reusable GitHub Actions workflows for PHP packages.
 
@@ -13,7 +13,7 @@ name: Continuous Integration
 on: push
 jobs:
   ci:
-    uses: raneomik/ci/.github/workflows/php-ci.yml@v1
+    uses: raneomik/php-ci/.github/workflows/php-ci.yml@v1
 ```
 
 ## Composer scripts contract

@@ -6,7 +6,7 @@ on:
     inputs:
       php-versions:
         type: string
-        default: '["8.3", "8.4", "8.5", "8.6"]'
+        default: '[8.3, 8.4, 8.5, 8.6]'
       coverage:
         type: string
         default: none
