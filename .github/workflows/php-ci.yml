@@ -79,3 +79,46 @@ jobs:
 
       - name: Tests
         run: composer test
+
+  # Once, not per matrix entry: DressCode runs on PHP 8.4 - 8.6 whatever PHP the package targets
+  # (it reads the target from composer.json). Skipped when the package has no dresscode.neon.
+  dresscode:
+    name: DressCode
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Look for dresscode.neon
+        id: config
+        run: echo "found=$(test -f dresscode.neon && echo yes)" >> "$GITHUB_OUTPUT"
+
+      - name: Install PHP
+        if: steps.config.outputs.found
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer:v2
+
+      # the package's dependencies: DressCode reads their types (typeAnalysis) and upgrading data
+      - name: Install dependencies
+        if: steps.config.outputs.found
+        uses: ramsey/composer-install@4.0.0
+        with:
+          composer-options: --prefer-dist
+
+      # its own project, not a dev dependency: its PHP 8.4+ requirement stays out of the package's
+      - name: Install DressCode
+        if: steps.config.outputs.found
+        # phpstan beside it, not in the package: `typeAnalysis: phpstan` looks for it there
+        run: |
+          composer create-project dresscode/dresscode "$RUNNER_TEMP/dresscode" '^1' --no-dev --no-interaction --no-progress
+          composer --working-dir="$RUNNER_TEMP/dresscode" require phpstan/phpstan --no-interaction --no-progress
+
+      # GitHub annotations by default in Actions; style, modernizations and deprecations, per dresscode.neon
+      - name: DressCode
+        if: steps.config.outputs.found
+        run: php "$RUNNER_TEMP/dresscode/bin/dresscode" check
